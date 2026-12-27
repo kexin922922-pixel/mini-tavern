@@ -1,0 +1,652 @@
+<Window x:Class="MiniTavern.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="小酒馆 Mini-Tavern"
+        Width="1320" Height="860" MinWidth="820" MinHeight="560"
+        WindowStartupLocation="CenterScreen"
+        AllowDrop="True"
+        PreviewDragOver="OnWindowDragOver"
+        Drop="OnWindowDrop"
+        Background="#14171D"
+        Foreground="#CFCFC5"
+        FontFamily="Microsoft YaHei UI, Segoe UI">
+  <Grid>
+    <!-- Blurred Character Background -->
+    <Image x:Name="BgAvatarImage" Stretch="UniformToFill" Opacity="0.34">
+      <Image.Effect>
+        <BlurEffect Radius="26"/>
+      </Image.Effect>
+    </Image>
+    <Rectangle Fill="#A8101318"/>
+
+    <!-- Main Layout: Top Bar + Workspace -->
+    <Grid>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="48"/>
+        <RowDefinition Height="*"/>
+      </Grid.RowDefinitions>
+
+      <!-- Top Bar (SillyTavern style: ONLY 4 core tabs) -->
+      <Border Grid.Row="0" Background="{StaticResource TopBarBg}" BorderBrush="{StaticResource BorderDark}" BorderThickness="0,0,0,1" Panel.ZIndex="30">
+        <Grid MaxWidth="1220" Margin="12,0">
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left">
+            <Button x:Name="BtnTabTemp" Style="{StaticResource TopTabBtn}" Click="OnTabClick" Tag="temp" Content="🌡 温度"/>
+            <Button x:Name="BtnTabSettings" Style="{StaticResource TopTabBtn}" Click="OnTabClick" Tag="settings" Content="⚙ 设定"/>
+            <Button x:Name="BtnTabWorld" Style="{StaticResource TopTabBtn}" Click="OnTabClick" Tag="world" Content="📖 世界书"/>
+            <Button x:Name="BtnTabCards" Style="{StaticResource TopTabBtn}" Click="OnTabClick" Tag="cards" Content="🪪 读卡"/>
+            <Button x:Name="BtnTabConnect" Style="{StaticResource TopTabBtn}" Click="OnTabClick" Tag="connect" Content="🔌 接入"/>
+            <Button x:Name="BtnTabAssist" Style="{StaticResource TopTabBtn}" Click="OnTabClick" Tag="assist" Content="🎨 AI辅助"/>
+          </StackPanel>
+
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
+            <Border Background="#58000000" BorderBrush="{StaticResource BorderSoft}" BorderThickness="1" CornerRadius="12" Padding="10,3" Margin="0,0,8,0">
+              <TextBlock x:Name="StatusCharText" Text="未选角色" FontSize="12" Foreground="#BDBDB3"/>
+            </Border>
+            <Border Background="#58000000" BorderBrush="{StaticResource BorderSoft}" BorderThickness="1" CornerRadius="12" Padding="10,3" Margin="0,0,8,0">
+              <TextBlock x:Name="StatusTempText" Text="温度 0.85" FontSize="12" Foreground="#F3D79E"/>
+            </Border>
+            <Border Background="#58000000" BorderBrush="{StaticResource BorderSoft}" BorderThickness="1" CornerRadius="12" Padding="10,3" Margin="0,0,8,0">
+              <TextBlock x:Name="StatusWorldText" Text="世界书 0" FontSize="12" Foreground="#BDBDB3"/>
+            </Border>
+            <Border Background="#58000000" BorderBrush="{StaticResource BorderSoft}" BorderThickness="1" CornerRadius="12" Padding="10,3" Margin="0,0,8,0">
+              <TextBlock x:Name="StatusModeText" Text="本地" FontSize="12" Foreground="#9FC5E8"/>
+            </Border>
+            <Ellipse x:Name="ApiStatusDot" Width="10" Height="10" Fill="#D45D5D" VerticalAlignment="Center" ToolTip="模型接口状态"/>
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <!-- Main Area -->
+      <Grid Grid.Row="1">
+        <!-- Center Chat Column -->
+        <Border Width="840" MaxWidth="920" HorizontalAlignment="Center" Background="{StaticResource ChatBg}" BorderBrush="{StaticResource BorderDark}" BorderThickness="1,0,1,0">
+          <Grid>
+            <Grid.RowDefinitions>
+              <RowDefinition Height="*"/>
+              <RowDefinition Height="Auto"/>
+              <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <ScrollViewer x:Name="ChatScroll" Grid.Row="0" VerticalScrollBarVisibility="Auto" Padding="16,12,16,20">
+              <StackPanel x:Name="ChatMessagesPanel"/>
+            </ScrollViewer>
+
+            <!-- Collapsible Story State & Progression Panel (Default Hidden) -->
+            <Border x:Name="StateTrackerPanel" Grid.Row="1" Visibility="Collapsed" Background="#F0161A20" BorderBrush="{StaticResource AccentGold}" BorderThickness="0,1,0,0" Padding="12,9">
+              <StackPanel>
+                <Grid Margin="0,0,0,8">
+                  <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="📊 剧情状态 / 推进面板" FontWeight="SemiBold" FontSize="12.5" Foreground="#F3D79E" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                    <CheckBox x:Name="ChkInjectState" Content="发消息时注入提示词" IsChecked="True" Foreground="{StaticResource MainText}" FontSize="11.5" VerticalAlignment="Center" Checked="OnStateFieldChanged" Unchecked="OnStateFieldChanged"/>
+                  </StackPanel>
+                  <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button x:Name="BtnAutoState" Style="{StaticResource GoldBtn}" Content="✨ AI提炼更新" Padding="9,3" Margin="0,0,6,0" Click="OnAutoExtractStateClick" ToolTip="根据最近对话自动更新全部状态栏"/>
+                    <Button Style="{StaticResource DarkBtn}" Content="⏭ 推进剧情" Padding="9,3" Margin="0,0,6,0" Click="OnAdvancePlotClick" ToolTip="发送剧情推进指令"/>
+                    <Button Style="{StaticResource DarkBtn}" Content="清空" Padding="8,3" Margin="0,0,6,0" Click="OnClearStateClick"/>
+                    <Button Style="{StaticResource DarkBtn}" Content="✕" Padding="7,3" Click="OnToggleStatePanelClick"/>
+                  </StackPanel>
+                </Grid>
+
+                <UniformGrid Columns="3" Rows="2">
+                  <StackPanel Margin="0,0,6,6">
+                    <TextBlock Text="角色情况 / 时间地点" FontSize="11" Foreground="#B7B7AD" Margin="0,0,0,3"/>
+                    <TextBox x:Name="TxtStateChars" AcceptsReturn="True" TextWrapping="Wrap" Height="56" VerticalScrollBarVisibility="Auto" FontSize="12" Padding="6,4" TextChanged="OnStateFieldChanged"/>
+                  </StackPanel>
+                  <StackPanel Margin="3,0,3,6">
+                    <TextBlock Text="剧情进度 / 事件" FontSize="11" Foreground="#B7B7AD" Margin="0,0,0,3"/>
+                    <TextBox x:Name="TxtStateProgress" AcceptsReturn="True" TextWrapping="Wrap" Height="56" VerticalScrollBarVisibility="Auto" FontSize="12" Padding="6,4" TextChanged="OnStateFieldChanged"/>
+                  </StackPanel>
+                  <StackPanel Margin="6,0,0,6">
+                    <TextBlock Text="身体条件 / 状态" FontSize="11" Foreground="#B7B7AD" Margin="0,0,0,3"/>
+                    <TextBox x:Name="TxtStateBody" AcceptsReturn="True" TextWrapping="Wrap" Height="56" VerticalScrollBarVisibility="Auto" FontSize="12" Padding="6,4" TextChanged="OnStateFieldChanged"/>
+                  </StackPanel>
+                  <StackPanel Margin="0,0,6,0">
+                    <TextBlock Text="当前衣着 / 随身物品" FontSize="11" Foreground="#B7B7AD" Margin="0,0,0,3"/>
+                    <TextBox x:Name="TxtStateClothing" AcceptsReturn="True" TextWrapping="Wrap" Height="56" VerticalScrollBarVisibility="Auto" FontSize="12" Padding="6,4" TextChanged="OnStateFieldChanged"/>
+                  </StackPanel>
+                  <StackPanel Margin="3,0,3,0">
+                    <TextBlock Text="人物关系 / 好感" FontSize="11" Foreground="#B7B7AD" Margin="0,0,0,3"/>
+                    <TextBox x:Name="TxtStateRelations" AcceptsReturn="True" TextWrapping="Wrap" Height="56" VerticalScrollBarVisibility="Auto" FontSize="12" Padding="6,4" TextChanged="OnStateFieldChanged"/>
+                  </StackPanel>
+                  <StackPanel Margin="6,0,0,0">
+                    <TextBlock Text="特殊部分 / 自定义记录" FontSize="11" Foreground="#B7B7AD" Margin="0,0,0,3"/>
+                    <TextBox x:Name="TxtStateSpecial" AcceptsReturn="True" TextWrapping="Wrap" Height="56" VerticalScrollBarVisibility="Auto" FontSize="12" Padding="6,4" TextChanged="OnStateFieldChanged"/>
+                  </StackPanel>
+                </UniformGrid>
+              </StackPanel>
+            </Border>
+
+            <!-- Bottom Input Bar -->
+            <Border Grid.Row="2" Background="#EB13161B" BorderBrush="{StaticResource BorderDark}" BorderThickness="0,1,0,0" Padding="10,8">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto"/>
+                  <ColumnDefinition Width="Auto"/>
+                  <ColumnDefinition Width="Auto"/>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="Auto"/>
+                  <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Button x:Name="BtnChatMenu" Grid.Column="0" Style="{StaticResource DarkBtn}" Content="☰" Width="36" Height="36" Margin="0,0,6,0" Click="OnChatMenuClick" ToolTip="对话操作">
+                  <Button.ContextMenu>
+                    <ContextMenu>
+                      <MenuItem Header="新开对话（重置开场白）" Click="OnNewChatClick"/>
+                      <MenuItem Header="查看发给模型的完整 Prompt" Click="OnPreviewPromptClick"/>
+                      <MenuItem Header="清空全部消息" Click="OnClearChatClick"/>
+                    </ContextMenu>
+                  </Button.ContextMenu>
+                </Button>
+                <Button x:Name="BtnStateToggle" Grid.Column="1" Style="{StaticResource DarkBtn}" Content="📊" Width="36" Height="36" Margin="0,0,6,0" Click="OnToggleStatePanelClick" ToolTip="状态 / 推进面板（默认隐藏）"/>
+                <Button x:Name="BtnQuickImgBar" Grid.Column="2" Style="{StaticResource DarkBtn}" Content="🎨" Width="36" Height="36" Margin="0,0,6,0" Click="OnBottomQuickImageClick" ToolTip="为当前剧情一键出图（直接显示在对话中）"/>
+                <TextBox x:Name="InputBox" Grid.Column="3" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="38" MaxHeight="140" VerticalScrollBarVisibility="Auto" PreviewKeyDown="OnInputKeyDown" ToolTip="Enter 发送，Shift+Enter 换行"/>
+                <Button x:Name="BtnRegen" Grid.Column="4" Style="{StaticResource DarkBtn}" Content="↻" Width="36" Height="36" Margin="6,0,0,0" Click="OnRegenClick" ToolTip="重新生成上一条"/>
+                <Button x:Name="BtnSend" Grid.Column="5" Style="{StaticResource GoldBtn}" Content="➤" Width="40" Height="36" Margin="6,0,0,0" Click="OnSendOrStopClick" ToolTip="发送 / 停止"/>
+              </Grid>
+            </Border>
+          </Grid>
+        </Border>
+
+        <!-- Drawer 1: 温度与采样 (Left) -->
+        <Border x:Name="DrawerTemp" Visibility="Collapsed" HorizontalAlignment="Left" Width="380" Background="{StaticResource PanelBg}" BorderBrush="{StaticResource BorderDark}" BorderThickness="0,0,1,0" Panel.ZIndex="20">
+          <Grid>
+            <Grid.RowDefinitions>
+              <RowDefinition Height="44"/>
+              <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <Border Grid.Row="0" Background="#40000000" BorderBrush="{StaticResource BorderSoft}" BorderThickness="0,0,0,1" Padding="14,0">
+              <Grid>
+                <TextBlock Text="温度与采样设置" FontWeight="SemiBold" VerticalAlignment="Center" FontSize="14"/>
+                <Button Style="{StaticResource DarkBtn}" Content="✕" HorizontalAlignment="Right" VerticalAlignment="Center" Padding="8,2" Click="OnCloseDrawers"/>
+              </Grid>
+            </Border>
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="14">
+              <StackPanel>
+                <Border Background="#1AD8A657" BorderBrush="#66D8A657" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,0,0,12">
+                  <StackPanel>
+                    <Grid Margin="0,0,0,4">
+                      <TextBlock Text="温度 (Temperature)" FontSize="12" Foreground="#F3D79E" VerticalAlignment="Center"/>
+                      <TextBox x:Name="TxtTemp" Width="68" HorizontalAlignment="Right" TextAlignment="Right" Text="0.85" TextChanged="OnTempTextChanged"/>
+                    </Grid>
+                    <Slider x:Name="SldTemp" Minimum="0" Maximum="2" TickFrequency="0.01" IsSnapToTickEnabled="True" Value="0.85" ValueChanged="OnTempSliderChanged"/>
+                    <TextBlock Text="越低越稳定保守，越高越发散有创意（推荐 0.70–1.05）" FontSize="11" Foreground="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                  </StackPanel>
+                </Border>
+
+                <Grid Margin="0,0,0,4">
+                  <TextBlock Text="Top P" FontSize="12" Foreground="#B7B7AD"/>
+                  <TextBlock x:Name="LblTopP" Text="0.95" HorizontalAlignment="Right" FontSize="12"/>
+                </Grid>
+                <Slider x:Name="SldTopP" Minimum="0" Maximum="1" TickFrequency="0.01" IsSnapToTickEnabled="True" Value="0.95" Margin="0,0,0,10" ValueChanged="OnSamplerSliderChanged"/>
+
+                <Grid Margin="0,0,0,4">
+                  <TextBlock Text="重复惩罚 (Rep Pen)" FontSize="12" Foreground="#B7B7AD"/>
+                  <TextBlock x:Name="LblRepPen" Text="1.12" HorizontalAlignment="Right" FontSize="12"/>
+                </Grid>
+                <Slider x:Name="SldRepPen" Minimum="1" Maximum="1.5" TickFrequency="0.01" IsSnapToTickEnabled="True" Value="1.12" Margin="0,0,0,10" ValueChanged="OnSamplerSliderChanged"/>
+
+                <Grid Margin="0,0,0,4">
+                  <TextBlock Text="单次回复上限 (Max Tokens)" FontSize="12" Foreground="#B7B7AD"/>
+                  <TextBlock x:Name="LblMaxTokens" Text="512" HorizontalAlignment="Right" FontSize="12"/>
+                </Grid>
+                <Slider x:Name="SldMaxTokens" Minimum="64" Maximum="4096" TickFrequency="32" IsSnapToTickEnabled="True" Value="512" Margin="0,0,0,16" ValueChanged="OnSamplerSliderChanged"/>
+
+                <StackPanel Orientation="Horizontal">
+                  <Button Style="{StaticResource GoldBtn}" Content="保存采样参数" Click="OnSaveTempClick" Margin="0,0,8,0"/>
+                  <Button Style="{StaticResource DarkBtn}" Content="恢复默认" Click="OnResetTempClick"/>
+                </StackPanel>
+              </StackPanel>
+            </ScrollViewer>
+          </Grid>
+        </Border>
+
+        <!-- Drawer 5: 接入设置 (本地 / 在线 API) -->
+        <Border x:Name="DrawerConnect" Visibility="Collapsed" HorizontalAlignment="Left" Width="420" Background="{StaticResource PanelBg}" BorderBrush="{StaticResource BorderDark}" BorderThickness="0,0,1,0" Panel.ZIndex="20">
+          <Grid>
+            <Grid.RowDefinitions>
+              <RowDefinition Height="44"/>
+              <RowDefinition Height="40"/>
+              <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <Border Grid.Row="0" Background="#40000000" BorderBrush="{StaticResource BorderSoft}" BorderThickness="0,0,0,1" Padding="14,0">
+              <Grid>
+                <TextBlock Text="模型接入设置 (本地 / API)" FontWeight="SemiBold" VerticalAlignment="Center" FontSize="14"/>
+                <Button Style="{StaticResource DarkBtn}" Content="✕" HorizontalAlignment="Right" VerticalAlignment="Center" Padding="8,2" Click="OnCloseDrawers"/>
+              </Grid>
+            </Border>
+
+            <!-- Mode Switcher: 本地 | API -->
+            <Grid Grid.Row="1" Background="#24000000" Margin="0,0,0,2">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="*"/>
+              </Grid.ColumnDefinitions>
+              <Button x:Name="BtnModeLocal" Grid.Column="0" Style="{StaticResource TopTabBtn}" Margin="6,4,3,4" Content="🖥 本地模型" Click="OnConnModeSwitch" Tag="local"/>
+              <Button x:Name="BtnModeApi" Grid.Column="1" Style="{StaticResource TopTabBtn}" Margin="3,4,6,4" Content="☁ 在线 API" Click="OnConnModeSwitch" Tag="api"/>
+            </Grid>
+
+            <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Padding="14">
+              <StackPanel>
+                <!-- Panel A: Local -->
+                <StackPanel x:Name="PanelConnLocal">
+                  <TextBlock Text="本地服务地址 (OpenAI 兼容 /v1)" FontSize="12" Foreground="#B7B7AD" Margin="0,0,0,4"/>
+                  <TextBox x:Name="TxtLocalUrl" Margin="0,0,0,6"/>
+                  <WrapPanel Margin="0,0,0,12">
+                    <Button Style="{StaticResource DarkBtn}" Content="KoboldCpp :49491" Margin="0,0,6,6" Click="OnLocalPresetClick" Tag="http://127.0.0.1:49491/v1"/>
+                    <Button Style="{StaticResource DarkBtn}" Content="Ollama :11434" Margin="0,0,6,6" Click="OnLocalPresetClick" Tag="http://127.0.0.1:11434/v1"/>
+                    <Button Style="{StaticResource DarkBtn}" Content="LM Studio :1234" Margin="0,0,6,6" Click="OnLocalPresetClick" Tag="http://127.0.0.1:1234/v1"/>
+                  </WrapPanel>
+
+                  <TextBlock Text="本地模型名（留空自动取当前加载模型）" FontSize="12" Foreground="#B7B7AD" Margin="0,0,0,4"/>
+                  <ComboBox x:Name="CmbLocalModel" IsEditable="True" Margin="0,0,0,12" Foreground="#111111"/>
+
+                  <!-- Embedded KoboldCpp Local GGUF Runner -->
+                  <Border Background="#16000000" BorderBrush="{StaticResource BorderSoft}" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,0,0,10">
+                    <StackPanel>
+                      <TextBlock Text="内置 KoboldCpp 本地大模型启动器" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AccentGold}" Margin="0,0,0,8"/>
+
+                      <Grid Margin="0,0,0,4">
+                        <TextBlock Text="选择本地 GGUF 模型文件" FontSize="11" Foreground="#B7B7AD" VerticalAlignment="Center"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                          <Button Style="{StaticResource DarkBtn}" Content="扫描" Padding="7,2" Margin="0,0,4,0" Click="OnScanGgufClick"/>
+                          <Button Style="{StaticResource DarkBtn}" Content="浏览..." Padding="7,2" Click="OnBrowseGgufClick"/>
+                        </StackPanel>
+                      </Grid>
+                      <ComboBox x:Name="CmbGgufPath" IsEditable="True" Margin="0,0,0,8" Foreground="#111111"/>
+
+                      <Grid Margin="0,0,0,4">
+                        <TextBlock Text="KoboldCpp 程序路径" FontSize="11" Foreground="#B7B7AD" VerticalAlignment="Center"/>
+                        <Button Style="{StaticResource DarkBtn}" Content="浏览..." Padding="7,2" HorizontalAlignment="Right" Click="OnBrowseKoboldExeClick"/>
+                      </Grid>
+                      <TextBox x:Name="TxtKoboldExe" Margin="0,0,0,8" FontSize="11"/>
+
+                      <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="*"/>
+                          <ColumnDefinition Width="*"/>
+                          <ColumnDefinition Width="*"/>
+                          <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Margin="0,0,4,0">
+                          <TextBlock Text="端口" FontSize="11" Foreground="#B7B7AD" Margin="0,0,0,2"/>
+                          <TextBox x:Name="TxtKoboldPort" Text="49491" Padding="5,4" FontSize="12"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Margin="2,0,2,0">
+                          <TextBlock Text="上下文" FontSize="11" Foreground="#B7B7AD" Margin="0,0,0,2"/>
+                          <TextBox x:Name="TxtKoboldCtx" Text="32768" Padding="5,4" FontSize="12"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Margin="2,0,2,0">
+                          <TextBlock Text="GPU层数" FontSize="11" Foreground="#B7B7AD" Margin="0,0,0,2"/>
+                          <TextBox x:Name="TxtKoboldLayers" Text="42" Padding="5,4" FontSize="12" ToolTip="-1 为全量 GPU"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="3" Margin="4,0,0,0">
+                          <TextBlock Text="CUDA卡" FontSize="11" Foreground="#B7B7AD" Margin="0,0,0,2"/>
+                          <TextBox x:Name="TxtKoboldCuda" Text="0 1" Padding="5,4" FontSize="12" ToolTip="单卡填 0，双卡填 0 1，纯CPU留空"/>
+                        </StackPanel>
+                      </Grid>
+
+                      <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                        <Button x:Name="BtnStartKobold" Style="{StaticResource GoldBtn}" Content="▶ 启动本地模型" Margin="0,0,8,0" Click="OnStartKoboldClick"/>
+                        <Button x:Name="BtnStopKobold" Style="{StaticResource DarkBtn}" Content="■ 停止释放显存" Foreground="#FF8080" Click="OnStopKoboldClick"/>
+                      </StackPanel>
+                      <TextBox x:Name="TxtKoboldLog" IsReadOnly="True" TextWrapping="Wrap" Height="72" VerticalScrollBarVisibility="Auto" Background="#C8080A0D" Foreground="#9FB8A0" FontFamily="Consolas, Microsoft YaHei UI" FontSize="11" Text="就绪：点击「启动本地模型」将在此实时显示加载进度。"/>
+                    </StackPanel>
+                  </Border>
+                </StackPanel>
+
+                <!-- Panel B: Remote API -->
+                <StackPanel x:Name="PanelConnApi" Visibility="Collapsed">
+                  <TextBlock Text="API 接口地址 (Base URL，含 /v1 或 /openai)" FontSize="12" Foreground="#B7B7AD" Margin="0,0,0,4"/>
+                  <TextBox x:Name="TxtRemoteUrl" Margin="0,0,0,6" ToolTip="例如 https://generativelanguage.googleapis.com/v1beta/openai"/>
+                  <WrapPanel Margin="0,0,0,10">
+                    <Button Style="{StaticResource DarkBtn}" Content="豆包 Ark" Margin="0,0,6,6" Click="OnRemotePresetClick" Tag="https://ark.cn-beijing.volces.com/api/v3|doubao-1-5-pro-32k-250115"/>
+                    <Button Style="{StaticResource DarkBtn}" Content="DeepSeek" Margin="0,0,6,6" Click="OnRemotePresetClick" Tag="https://api.deepseek.com/v1|deepseek-chat"/>
+                    <Button Style="{StaticResource DarkBtn}" Content="Gemini 官方直连" Margin="0,0,6,6" Click="OnRemotePresetClick" Tag="https://generativelanguage.googleapis.com/v1beta/openai|gemini-2.5-flash"/>
+                    <Button Style="{StaticResource DarkBtn}" Content="OpenAI 官方" Margin="0,0,6,6" Click="OnRemotePresetClick" Tag="https://api.openai.com/v1|gpt-4o-mini"/>
+                  </WrapPanel>
+
+                  <TextBlock Text="API Key" FontSize="12" Foreground="#B7B7AD" Margin="0,0,0,4"/>
+                  <PasswordBox x:Name="TxtRemoteKey" Margin="0,0,0,10"/>
+
+                  <TextBlock Text="模型名称（可点检测拉取列表，或直接手填）" FontSize="12" Foreground="#B7B7AD" Margin="0,0,0,4"/>
+                  <ComboBox x:Name="CmbRemoteModel" IsEditable="True" Margin="0,0,0,12" Foreground="#111111"/>
+                </StackPanel>
+
+                <Rectangle Height="1" Fill="{StaticResource BorderSoft}" Margin="0,2,0,12"/>
+
+                <TextBlock x:Name="LblApiMsg" FontSize="12" Foreground="{StaticResource QuoteText}" Margin="0,0,0,10" TextWrapping="Wrap" Text="点击「检测连接」测试当前接口状态"/>
+
+                <StackPanel Orientation="Horizontal">
+                  <Button Style="{StaticResource GoldBtn}" Content="保存并启用当前接入" Click="OnSaveConnectClick" Margin="0,0,8,0"/>
+                  <Button Style="{StaticResource DarkBtn}" Content="检测连接 / 拉取模型" Click="OnTestApiClick"/>
+                </StackPanel>
+              </StackPanel>
+            </ScrollViewer>
+          </Grid>
+        </Border>
+
+        <!-- Drawer 6: AI辅助（极简一键智能调参 + 两种模式明示 + 复杂参数默认折叠） -->
+        <Border x:Name="DrawerAssist" Visibility="Collapsed" HorizontalAlignment="Left" Width="440" Background="{StaticResource PanelBg}" BorderBrush="{StaticResource BorderDark}" BorderThickness="0,0,1,0" Panel.ZIndex="20">
+          <Grid>
+            <Grid.RowDefinitions>
+              <RowDefinition Height="44"/>
+              <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <Border Grid.Row="0" Background="#40000000" BorderBrush="{StaticResource BorderSoft}" BorderThickness="0,0,0,1" Padding="14,0">
+              <Grid>
+                <TextBlock Text="🎨 AI辅助 · 智能护航" FontWeight="SemiBold" VerticalAlignment="Center" FontSize="14"/>
+                <Button Style="{StaticResource DarkBtn}" Content="✕" HorizontalAlignment="Right" VerticalAlignment="Center" Padding="8,2" Click="OnCloseDrawers"/>
+              </Grid>
+            </Border>
+
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="14">
+              <StackPanel>
+                <!-- 1. 两种模式明示（付费入口显眼但不逼人，自连免费同样全功能可用） -->
+                <TextBlock Text="选择辅助模式（随时切换，不强制付费）" FontSize="12" Foreground="#B7B7AD" Margin="0,0,0,6"/>
+
+                <!-- 模式①：付费求救模式（每次1元，包调参包扩容包修复） -->
+                <Border x:Name="CardModeRescue" Background="#24D8A657" BorderBrush="#AAD8A657" BorderThickness="1.5" CornerRadius="8" Padding="10" Margin="0,0,0,8">
+                  <StackPanel>
+                    <Grid Margin="0,0,0,4">
+                      <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="⭐ 付费求救模式" FontWeight="Bold" FontSize="13" Foreground="#F6DFA8"/>
+                        <Border Background="#CC9E5A14" CornerRadius="9" Padding="7,1" Margin="8,0,0,0">
+                          <TextBlock Text="每次 1 元 · 零配置" FontSize="10.5" Foreground="#FFF4D6" FontWeight="SemiBold"/>
+                        </Border>
+                      </StackPanel>
+                      <Button x:Name="BtnSelectRescue" Style="{StaticResource GoldBtn}" Content="启用求救通道" Padding="9,3" HorizontalAlignment="Right" Click="OnAssistModeSelectClick" Tag="rescue_paid"/>
+                    </Grid>
+                    <TextBlock Text="接入我们的网页 AI 自动通道，专属 AI 自动响应：包调参、包扩容防爆、包复读跑题修复，按需使用不逼单。" FontSize="11" Foreground="#E6D8B8" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="LblPricingStrip" Text="可选增值：云端生图 预览0.1元 / 高清0.5元 · 环境一键补齐 5元/次 · 会员包月 19元享折扣" FontSize="10.5" Foreground="#D8BC88" TextWrapping="Wrap" Margin="0,5,0,6"/>
+                    <Button x:Name="BtnRescueWakeUp" Style="{StaticResource GoldBtn}" Content="🆘 立即求救（真唤醒 AI 介入）" HorizontalAlignment="Left" Padding="10,4" Click="OnRescueWakeUpClick"/>
+                  </StackPanel>
+                </Border>
+
+                <!-- 模式②：自连模式（免费，连自己豆包/DeepSeek/本地API同样可用一键调参） -->
+                <Border x:Name="CardModeSelf" Background="#165DA9E9" BorderBrush="#665DA9E9" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,0,0,12">
+                  <StackPanel>
+                    <Grid Margin="0,0,0,4">
+                      <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="🆓 自连模式（免费）" FontWeight="Bold" FontSize="13" Foreground="#A9D6FF"/>
+                        <Border Background="#405DA9E9" CornerRadius="9" Padding="7,1" Margin="8,0,0,0">
+                          <TextBlock Text="接自己 API" FontSize="10.5" Foreground="#D8ECFF"/>
+                        </Border>
+                      </StackPanel>
+                      <Button x:Name="BtnSelectSelf" Style="{StaticResource DarkBtn}" Content="使用自连模式" Padding="9,3" HorizontalAlignment="Right" Click="OnAssistModeSelectClick" Tag="self_api"/>
+                    </Grid>
+                    <TextBlock Text="连接你自己的本地模型或豆包 / DeepSeek / OpenAI 等任意 API 完全免费，AI辅助一键智能调参与防爆护盾照样可用。" FontSize="11" Foreground="#C4D7E8" TextWrapping="Wrap"/>
+                  </StackPanel>
+                </Border>
+
+                <!-- 2. 一键操作区与简明状态（不露复杂参数） -->
+                <Border Background="#B00D1015" BorderBrush="{StaticResource BorderSoft}" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,0,0,12">
+                  <StackPanel>
+                    <WrapPanel Margin="0,0,0,8">
+                      <Button x:Name="BtnSmartTune" Style="{StaticResource GoldBtn}" Content="⚡ 一键智能调参" Margin="0,0,6,6" Click="OnSmartAutoTuneClick" ToolTip="自动识别当前模型与上下文上限并完成调参"/>
+                      <Button x:Name="BtnAssistQuickImg" Style="{StaticResource GoldBtn}" Content="🎨 一键生图" Margin="0,0,6,6" Click="OnBottomQuickImageClick" ToolTip="按最新剧情立即出图并显示在对话中"/>
+                      <Button x:Name="BtnAutoRepair" Style="{StaticResource DarkBtn}" Content="🛠 一键诊断修复" Margin="0,0,6,6" Click="OnAutoDiagnoseTuneClick" ToolTip="自动检测列表体、复读、跑题与截断并修复"/>
+                      <Button x:Name="BtnPingChannel" Style="{StaticResource DarkBtn}" Content="🔗 检测自动通道" Margin="0,0,6,6" Click="OnPingAssistChannelClick"/>
+                      <Button x:Name="BtnEnvCheck" Style="{StaticResource DarkBtn}" Content="🔍 环境体检" Margin="0,0,6,6" Click="OnRunEnvCheckClick" ToolTip="自动扫描显卡、本地模型与 ComfyUI"/>
+                    </WrapPanel>
+
+                    <CheckBox x:Name="ChkAssistAutoGuard" Content="开启自动护航（超限自动摘要防爆 + 异常自动提醒）" IsChecked="True" Foreground="{StaticResource MainText}" FontSize="11.5" Margin="0,0,0,8" Checked="OnAssistGuardChanged" Unchecked="OnAssistGuardChanged"/>
+
+                    <TextBlock x:Name="LblAssistSummary" FontSize="11.5" Foreground="#D8D8CE" TextWrapping="Wrap" Margin="0,0,0,4" Text="状态：自连模式（免费）· 自动护航已开启"/>
+                    <TextBlock x:Name="LblContextGuard" FontSize="11" Foreground="#8FC29B" TextWrapping="Wrap" Margin="0,0,0,4" Text="上下文护盾：正常（超限时自动摘要防爆，绝不报 8192 超限错）"/>
+                    <TextBlock x:Name="LblTuneResult" FontSize="11" Foreground="#C8D6E5" TextWrapping="Wrap" Text="点击「⚡ 一键智能调参」即可按当前模型自动适配。"/>
+                  </StackPanel>
+                </Border>
+
+                <!-- 3. 折叠区：自动通道高级配置与生图设置（默认折叠，不打扰主视图） -->
+                <Expander Header="⚙ 高级通道与生图设置（默认折叠）" Foreground="#B7B7AD" IsExpanded="False" Margin="0,0,0,8">
+                  <StackPanel Margin="0,8,0,0">
+                    <Border Background="#900A0D12" BorderBrush="{StaticResource BorderSoft}" BorderThickness="1" CornerRadius="6" Padding="8" Margin="0,0,0,10">
+                      <StackPanel>
+                        <TextBlock Text="自动通道接口（付费求救 / 网页直连标准口）" FontSize="11.5" Foreground="{StaticResource AccentGold}" Margin="0,0,0,4"/>
+                        <TextBox x:Name="TxtAssistChannelUrl" Margin="0,0,0,6" FontSize="11.5" ToolTip="标准自动通道 POST 地址"/>
+                        <TextBlock Text="通道凭据 / Token（可选）" FontSize="11" Foreground="#B7B7AD" Margin="0,0,0,3"/>
+                        <PasswordBox x:Name="TxtAssistChannelToken" Margin="0,0,0,6"/>
+                      </StackPanel>
+                    </Border>
+
+                    <!-- 生图引擎切换：台式机 ComfyUI | 网页生图 API -->
+                    <Grid Margin="0,0,0,8">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                      </Grid.ColumnDefinitions>
+                      <Button x:Name="BtnImgModeComfy" Grid.Column="0" Style="{StaticResource TopTabBtn}" Margin="0,0,3,0" Content="🖥 台式机 ComfyUI" Click="OnImgProviderSwitch" Tag="comfy"/>
+                      <Button x:Name="BtnImgModeWeb" Grid.Column="1" Style="{StaticResource TopTabBtn}" Margin="3,0,0,0" Content="🌐 网页生图 API" Click="OnImgProviderSwitch" Tag="webapi"/>
+                    </Grid>
+
+                    <!-- ComfyUI Local -->
+                    <StackPanel x:Name="PanelImgComfy">
+                      <TextBlock Text="ComfyUI 服务地址（默认台式机本机）" FontSize="11.5" Foreground="#B7B7AD" Margin="0,0,0,4"/>
+                      <TextBox x:Name="TxtComfyUrl" Margin="0,0,0,6"/>
+                      <WrapPanel Margin="0,0,0,8">
+                        <Button Style="{StaticResource DarkBtn}" Content="本机 :8188" Margin="0,0,6,6" Click="OnComfyPresetClick" Tag="http://127.0.0.1:8188"/>
+                        <Button Style="{StaticResource DarkBtn}" Content="本机 :8189" Margin="0,0,6,6" Click="OnComfyPresetClick" Tag="http://127.0.0.1:8189"/>
+                        <Button Style="{StaticResource DarkBtn}" Content="检测 ComfyUI" Margin="0,0,6,6" Click="OnTestComfyClick"/>
+                        <Button x:Name="BtnStartComfy" Style="{StaticResource GoldBtn}" Content="▶ 启动 ComfyUI (GPU1)" Margin="0,0,6,6" Click="OnStartComfyClick"/>
+                        <Button Style="{StaticResource DarkBtn}" Content="■ 停止 ComfyUI" Foreground="#FF8080" Margin="0,0,6,6" Click="OnStopComfyClick"/>
+                      </WrapPanel>
+
+                      <CheckBox x:Name="ChkComfyHighRes" Content="默认高清档（不勾为快速预览）" Foreground="{StaticResource MainText}" FontSize="11.5" Margin="0,0,0,8"/>
+
+                      <Grid Margin="0,0,0,4">
+                        <TextBlock Text="自定义工作流 API JSON" FontSize="11" Foreground="#B7B7AD" VerticalAlignment="Center"/>
+                        <Button Style="{StaticResource DarkBtn}" Content="浏览..." Padding="7,2" HorizontalAlignment="Right" Click="OnBrowseWorkflowClick"/>
+                      </Grid>
+                      <TextBox x:Name="TxtWorkflowPath" Margin="0,0,0,8" FontSize="11"/>
+
+                      <Button Style="{StaticResource DarkBtn}" Content="⚡ 一键将本地大模型设为单卡 GPU0 (26层)" HorizontalAlignment="Left" Margin="0,0,0,10" Click="OnApplySingleGpuSplitClick"/>
+                    </StackPanel>
+
+                    <!-- Web Image API -->
+                    <StackPanel x:Name="PanelImgWeb" Visibility="Collapsed">
+                      <TextBlock Text="网页生图 API 地址（OpenAI /v1/images/generations 兼容）" FontSize="11.5" Foreground="#B7B7AD" Margin="0,0,0,4"/>
+                      <TextBox x:Name="TxtImgWebUrl" Margin="0,0,0,8" ToolTip="例如 https://api.openai.com/v1"/>
+                      <TextBlock Text="生图 API Key" FontSize="11.5" Foreground="#B7B7AD" Margin="0,0,0,4"/>
+                      <PasswordBox x:Name="TxtImgWebKey" Margin="0,0,0,8"/>
+                      <TextBlock Text="生图模型名" FontSize="11.5" Foreground="#B7B7AD" Margin="0,0,0,4"/>
+                      <TextBox x:Name="TxtImgWebModel" Margin="0,0,0,10" Text="dall-e-3"/>
+                    </StackPanel>
+
+                    <TextBlock Text="画风前缀" FontSize="11.5" Foreground="#B7B7AD" Margin="0,0,0,3"/>
+                    <TextBox x:Name="TxtImgPrefix" Margin="0,0,0,8"/>
+
+                    <TextBlock Text="负向提示词 (Negative Prompt)" FontSize="11.5" Foreground="#B7B7AD" Margin="0,0,0,3"/>
+                    <TextBox x:Name="TxtImgNegative" AcceptsReturn="True" TextWrapping="Wrap" Height="50" VerticalScrollBarVisibility="Auto" Margin="0,0,0,8"/>
+
+                    <TextBlock x:Name="LblImgStatus" FontSize="11" Foreground="{StaticResource QuoteText}" Margin="0,0,0,8" TextWrapping="Wrap" Text="每条消息右上角点「🖼」可按剧情+状态提炼提示词出图。"/>
+
+                    <Button Style="{StaticResource GoldBtn}" Content="保存高级与生图设置" HorizontalAlignment="Left" Click="OnSaveAssistClick" Margin="0,0,0,10"/>
+
+                    <Rectangle Height="1" Fill="{StaticResource BorderSoft}" Margin="0,0,0,8"/>
+                    <TextBlock Text="快捷生图（直接出图插入当前对话）" FontSize="11.5" Foreground="{StaticResource AccentGold}" Margin="0,0,0,4"/>
+                    <TextBox x:Name="TxtQuickImgPrompt" AcceptsReturn="True" TextWrapping="Wrap" Height="50" VerticalScrollBarVisibility="Auto" Margin="0,0,0,6"/>
+                    <Button x:Name="BtnQuickGenImg" Style="{StaticResource GoldBtn}" Content="🎨 立即生图并显示在对话中" HorizontalAlignment="Left" Click="OnQuickGenImageClick"/>
+                  </StackPanel>
+                </Expander>
+              </StackPanel>
+            </ScrollViewer>
+          </Grid>
+        </Border>
+
+        <!-- Drawer 2: 设定与系统提示词 (Left) -->
+        <Border x:Name="DrawerSettings" Visibility="Collapsed" HorizontalAlignment="Left" Width="460" Background="{StaticResource PanelBg}" BorderBrush="{StaticResource BorderDark}" BorderThickness="0,0,1,0" Panel.ZIndex="20">
+          <Grid>
+            <Grid.RowDefinitions>
+              <RowDefinition Height="44"/>
+              <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <Border Grid.Row="0" Background="#40000000" BorderBrush="{StaticResource BorderSoft}" BorderThickness="0,0,0,1" Padding="14,0">
+              <Grid>
+                <TextBlock Text="设定与系统提示词" FontWeight="SemiBold" VerticalAlignment="Center" FontSize="14"/>
+                <Button Style="{StaticResource DarkBtn}" Content="✕" HorizontalAlignment="Right" VerticalAlignment="Center" Padding="8,2" Click="OnCloseDrawers"/>
+              </Grid>
+            </Border>
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="14">
+              <StackPanel>
+                <TextBlock Text="你的称呼 ({{user}})" FontSize="12" Foreground="#B7B7AD" Margin="0,0,0,4"/>
+                <TextBox x:Name="TxtUserName" Margin="0,0,0,10"/>
+
+                <TextBlock Text="用户人设 (Persona)" FontSize="12" Foreground="#B7B7AD" Margin="0,0,0,4"/>
+                <TextBox x:Name="TxtUserPersona" AcceptsReturn="True" TextWrapping="Wrap" Height="74" VerticalScrollBarVisibility="Auto" Margin="0,0,0,10"/>
+
+                <TextBlock Text="主系统提示词 (System Prompt)" FontSize="12" Foreground="#B7B7AD" Margin="0,0,0,4"/>
+                <TextBox x:Name="TxtSysPrompt" AcceptsReturn="True" TextWrapping="Wrap" Height="110" VerticalScrollBarVisibility="Auto" Margin="0,0,0,10"/>
+
+                <TextBlock Text="深度 / 后置指令 (Post-History Instructions)" FontSize="12" Foreground="#B7B7AD" Margin="0,0,0,4"/>
+                <TextBox x:Name="TxtPostHist" AcceptsReturn="True" TextWrapping="Wrap" Height="74" VerticalScrollBarVisibility="Auto" Margin="0,0,0,10"/>
+
+                <CheckBox x:Name="ChkShowThink" Content="显示模型思考过程 (&lt;think&gt; 标签内容，默认隐藏)" IsChecked="False" Foreground="{StaticResource MainText}" FontSize="12" Margin="0,0,0,12" Checked="OnShowThinkChanged" Unchecked="OnShowThinkChanged"/>
+
+                <Button Style="{StaticResource GoldBtn}" Content="保存设定" HorizontalAlignment="Left" Click="OnSaveSettingsClick" Margin="0,0,0,14"/>
+
+                <Rectangle Height="1" Fill="{StaticResource BorderSoft}" Margin="0,0,0,10"/>
+                <TextBlock Text="当前角色卡设定概览" FontSize="12" Foreground="{StaticResource AccentGold}" Margin="0,0,0,6"/>
+                <TextBox x:Name="TxtCardSettingsPreview" IsReadOnly="True" TextWrapping="Wrap" Height="180" VerticalScrollBarVisibility="Auto" Background="#B00A0C10" Foreground="#B7B7AD"/>
+              </StackPanel>
+            </ScrollViewer>
+          </Grid>
+        </Border>
+
+        <!-- Drawer 3: 世界书 (Left XL) -->
+        <Border x:Name="DrawerWorld" Visibility="Collapsed" HorizontalAlignment="Left" Width="780" Background="{StaticResource PanelBg}" BorderBrush="{StaticResource BorderDark}" BorderThickness="0,0,1,0" Panel.ZIndex="20">
+          <Grid>
+            <Grid.RowDefinitions>
+              <RowDefinition Height="44"/>
+              <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <Border Grid.Row="0" Background="#40000000" BorderBrush="{StaticResource BorderSoft}" BorderThickness="0,0,0,1" Padding="14,0">
+              <Grid>
+                <TextBlock Text="世界书 (World Info)" FontWeight="SemiBold" VerticalAlignment="Center" FontSize="14"/>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                  <Button Style="{StaticResource DarkBtn}" Content="导入 JSON" Margin="0,0,6,0" Click="OnImportWorldClick"/>
+                  <Button Style="{StaticResource DarkBtn}" Content="+ 新建" Margin="0,0,6,0" Click="OnNewWorldClick"/>
+                  <Button Style="{StaticResource DarkBtn}" Content="✕" Padding="8,2" Click="OnCloseDrawers"/>
+                </StackPanel>
+              </Grid>
+            </Border>
+
+            <Grid Grid.Row="1" Margin="12">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="250"/>
+                <ColumnDefinition Width="*"/>
+              </Grid.ColumnDefinitions>
+
+              <!-- Left: Worldbook list + triggered -->
+              <Grid Grid.Column="0" Margin="0,0,10,0">
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="*"/>
+                  <RowDefinition Height="130"/>
+                </Grid.RowDefinitions>
+                <StackPanel Grid.Row="0" Margin="0,0,0,8">
+                  <CheckBox x:Name="ChkEmbeddedWorld" Content="启用角色卡内嵌世界书" Foreground="{StaticResource MainText}" IsChecked="True" Checked="OnWorldOptChanged" Unchecked="OnWorldOptChanged" Margin="0,0,0,6"/>
+                  <Grid Margin="0,0,0,6">
+                    <TextBlock Text="扫描深度" VerticalAlignment="Center" FontSize="12" Foreground="#B7B7AD"/>
+                    <TextBox x:Name="TxtScanDepth" Width="60" HorizontalAlignment="Right" Text="4" TextAlignment="Right" LostFocus="OnScanDepthChanged"/>
+                  </Grid>
+                  <TextBox x:Name="TxtWorldSearch" TextChanged="OnWorldSearchChanged" ToolTip="搜索世界书"/>
+                </StackPanel>
+
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                  <StackPanel x:Name="WorldListPanel"/>
+                </ScrollViewer>
+
+                <Border Grid.Row="2" BorderBrush="{StaticResource BorderSoft}" BorderThickness="0,1,0,0" Padding="0,8,0,0" Margin="0,8,0,0">
+                  <Grid>
+                    <Grid.RowDefinitions>
+                      <RowDefinition Height="Auto"/>
+                      <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <TextBlock x:Name="LblTriggeredTitle" Grid.Row="0" Text="本轮已触发条目 (0)" FontSize="11" Foreground="{StaticResource AccentGold}" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                      <StackPanel x:Name="TriggeredWorldPanel"/>
+                    </ScrollViewer>
+                  </Grid>
+                </Border>
+              </Grid>
+
+              <!-- Right: Entries editor -->
+              <Grid Grid.Column="1">
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <Grid Grid.Row="0" Margin="0,0,0,6">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                  </Grid.ColumnDefinitions>
+                  <TextBox x:Name="TxtEditWorldName" Grid.Column="0" Margin="0,0,6,0"/>
+                  <Button Grid.Column="1" Style="{StaticResource DarkBtn}" Content="+ 条目" Margin="0,0,6,0" Click="OnAddWorldEntryClick"/>
+                  <Button Grid.Column="2" Style="{StaticResource GoldBtn}" Content="另存/保存" Click="OnSaveWorldClick"/>
+                </Grid>
+                <TextBlock x:Name="LblWorldReadonly" Grid.Row="1" Visibility="Collapsed" Text="来自原酒馆库（只读），点击「另存/保存」将存到小酒馆本地目录，不改动原库。" FontSize="11" Foreground="{StaticResource MutedText}" Margin="0,0,0,6" TextWrapping="Wrap"/>
+                <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+                  <StackPanel x:Name="WorldEntriesPanel"/>
+                </ScrollViewer>
+              </Grid>
+            </Grid>
+          </Grid>
+        </Border>
+
+        <!-- Drawer 4: 读卡 (Right) -->
+        <Border x:Name="DrawerCards" Visibility="Collapsed" HorizontalAlignment="Right" Width="400" Background="{StaticResource PanelBg}" BorderBrush="{StaticResource BorderDark}" BorderThickness="1,0,0,0" Panel.ZIndex="20">
+          <Grid>
+            <Grid.RowDefinitions>
+              <RowDefinition Height="44"/>
+              <RowDefinition Height="36"/>
+              <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <Border Grid.Row="0" Background="#40000000" BorderBrush="{StaticResource BorderSoft}" BorderThickness="0,0,0,1" Padding="14,0">
+              <Grid>
+                <TextBlock Text="角色卡 / 读卡" FontWeight="SemiBold" VerticalAlignment="Center" FontSize="14"/>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                  <Button Style="{StaticResource DarkBtn}" Content="导入卡" Margin="0,0,6,0" Click="OnImportCardClick"/>
+                  <Button Style="{StaticResource DarkBtn}" Content="↻" Margin="0,0,6,0" Click="OnRefreshCardsClick"/>
+                  <Button Style="{StaticResource DarkBtn}" Content="✕" Padding="8,2" Click="OnCloseDrawers"/>
+                </StackPanel>
+              </Grid>
+            </Border>
+
+            <Grid Grid.Row="1" Background="#20000000">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="*"/>
+              </Grid.ColumnDefinitions>
+              <Button x:Name="BtnCardSubList" Grid.Column="0" Style="{StaticResource TopTabBtn}" Content="角色库 (0)" Click="OnCardSubTabClick" Tag="list"/>
+              <Button x:Name="BtnCardSubDetail" Grid.Column="1" Style="{StaticResource TopTabBtn}" Content="当前卡详情" Click="OnCardSubTabClick" Tag="detail"/>
+            </Grid>
+
+            <!-- Subtab 1: Card list -->
+            <Grid x:Name="CardTabList" Grid.Row="2" Margin="12">
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+              </Grid.RowDefinitions>
+              <TextBox x:Name="TxtCardSearch" Grid.Row="0" Margin="0,0,0,8" TextChanged="OnCardSearchChanged" ToolTip="搜索角色名或标签"/>
+              <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                <StackPanel x:Name="CardListPanel"/>
+              </ScrollViewer>
+            </Grid>
+
+            <!-- Subtab 2: Card detail -->
+            <ScrollViewer x:Name="CardTabDetail" Grid.Row="2" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Padding="14">
+              <StackPanel x:Name="CardDetailPanel"/>
+            </ScrollViewer>
+          </Grid>
+        </Border>
+
+        <!-- Toast Banner -->
+        <Border x:Name="ToastBanner" Visibility="Collapsed" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,76" Background="#F214181E" BorderBrush="#99D8A657" BorderThickness="1" CornerRadius="16" Padding="16,7" Panel.ZIndex="40">
+          <TextBlock x:Name="ToastText" Foreground="#F3D79E" FontSize="12"/>
+        </Border>
+      </Grid>
+    </Grid>
+  </Grid>
+</Window>
