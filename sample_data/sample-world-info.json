@@ -1,0 +1,47 @@
+{
+  "name": "月光小镇（示例世界书）",
+  "entries": {
+    "0": {
+      "uid": 0,
+      "key": ["月光酒馆", "酒馆"],
+      "keysecondary": [],
+      "comment": "月光酒馆",
+      "content": "月光酒馆位于小镇广场东侧，是冒险者们交换情报与接取委托的聚集地。老板娘艾莉丝消息灵通，酒馆二楼提供住宿，招牌是蜂蜜麦酒。",
+      "constant": false,
+      "selective": false,
+      "order": 100,
+      "position": 0,
+      "disable": false,
+      "probability": 100,
+      "depth": 4
+    },
+    "1": {
+      "uid": 1,
+      "key": ["冒险者公会", "公会", "委托"],
+      "keysecondary": [],
+      "comment": "冒险者公会",
+      "content": "冒险者公会在广场西侧发布分级委托（F 至 S 级），完成委托可获得金币与声望。注册成为冒险者需要缴纳一枚银币。",
+      "constant": false,
+      "selective": false,
+      "order": 100,
+      "position": 0,
+      "disable": false,
+      "probability": 100,
+      "depth": 4
+    },
+    "2": {
+      "uid": 2,
+      "key": [],
+      "keysecondary": [],
+      "comment": "世界背景（常驻）",
+      "content": "故事发生在剑与魔法的奇幻世界。货币为金币、银币与铜币，1 金币 = 10 银币 = 100 铜币。魔法需要吟唱，冒险者以等级划分实力。",
+      "constant": true,
+      "selective": false,
+      "order": 100,
+      "position": 0,
+      "disable": false,
+      "probability": 100,
+      "depth": 4
+    }
+  }
+}
