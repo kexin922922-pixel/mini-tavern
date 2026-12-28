@@ -1,0 +1,39 @@
+# .NET build output
+[Bb]in/
+[Oo]bj/
+artifacts/
+publish/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Visual Studio / editors
+.vs/
+.vscode/
+.idea/
+*.swp
+*~
+
+# Test and coverage results
+[Tt]est[Rr]esult*/
+coverage/
+*.trx
+
+# Logs and temporary files
+*.log
+*.tmp
+*.temp
+
+# Local runtime data (may contain API keys and chat history)
+mini-tavern-data.json
+settings.json
+characters/
+worlds/
+chats/
+backups/
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
